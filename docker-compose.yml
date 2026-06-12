@@ -1,0 +1,45 @@
+services:
+  watcher:
+    build:
+      context: ./services/watcher
+    container_name: k8s-watcher
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      WATCHER_PORT: ${WATCHER_PORT}
+      WATCHER_LOG_LEVEL: ${WATCHER_LOG_LEVEL}
+      WATCHER_CLUSTER_NAME: ${WATCHER_CLUSTER_NAME}
+      WATCHER_NAMESPACE_ALLOWLIST: ${WATCHER_NAMESPACE_ALLOWLIST}
+      WATCHER_RESTART_THRESHOLD: ${WATCHER_RESTART_THRESHOLD}
+      WATCHER_SCAN_INTERVAL_SECONDS: ${WATCHER_SCAN_INTERVAL_SECONDS}
+      WATCHER_KUBECONFIG_PATH: ${WATCHER_KUBECONFIG_PATH}
+      DISCORD_WEBHOOK_URL: ${DISCORD_WEBHOOK_URL}
+      DISCORD_HEARTBEAT_INTERVAL_SECONDS: ${DISCORD_HEARTBEAT_INTERVAL_SECONDS}
+      DISCORD_ALERT_DEDUP_SECONDS: ${DISCORD_ALERT_DEDUP_SECONDS}
+    ports:
+      - "${WATCHER_PORT}:${WATCHER_PORT}"
+    volumes:
+      - ./data:/data
+      - ${WATCHER_KUBECONFIG_PATH:-/dev/null}:/kubeconfig:ro
+
+  openclaw:
+    image: ${OPENCLAW_IMAGE}
+    container_name: openclaw-operator
+    restart: unless-stopped
+    depends_on:
+      - watcher
+    env_file:
+      - .env
+    environment:
+      GEMINI_API_KEY: ${GEMINI_API_KEY}
+      GEMINI_PRIMARY_MODEL: ${GEMINI_PRIMARY_MODEL}
+      GEMINI_ESCALATION_MODEL: ${GEMINI_ESCALATION_MODEL}
+      OPENCLAW_DISCORD_TOKEN: ${OPENCLAW_DISCORD_TOKEN}
+      OPENCLAW_DISCORD_DM_POLICY: ${OPENCLAW_DISCORD_DM_POLICY}
+      OPENCLAW_DISCORD_ALLOW_FROM: ${OPENCLAW_DISCORD_ALLOW_FROM}
+      WATCHER_BASE_URL: http://watcher:${WATCHER_PORT}
+    ports:
+      - "${OPENCLAW_PORT}:3000"
+    volumes:
+      - ./configs/openclaw:/app/operator-config:ro
